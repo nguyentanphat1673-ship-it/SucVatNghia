@@ -1,0 +1,139 @@
+local Library = loadstring(game:HttpGet('https://gist.githubusercontent.com/MjContiga1/6e2c779299e9bf3d3f9edb5bff97b2fb/raw/29b9f1cc215ad4e583271d1ad229f34c921553a8/Lib%2520ui%2520test.lua'))()
+local window = Library:Window('Tphat')
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local targetPlayer = nil
+local isCinematic = false
+local isFreeCam = false
+local currentStyle = "StyleA"
+local smoothness = 0.18 
+local timeCounter = 0
+local cinematicFOV = 70
+local rotationSpeed = 0.5
+local countdownSetting = 0
+local isCounting = false
+
+local freeCamPos = Vector3.new(0, 10, 0)
+local targetFreeCamPos = Vector3.new(0, 10, 0)
+local freeCamRot = Vector2.new(0, 0)
+local targetRot = Vector2.new(0, 0)
+local freeCamSpeed = 1
+local moveDir = Vector3.new(0,0,0)
+local rotDir = Vector2.new(0,0)
+
+local isMobile = UserInputService.TouchEnabled
+
+local camTab = window:Tab('Cameraman')
+local freeTab = window:Tab('Free Cam')
+
+local cdGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+local cdText = Instance.new("TextLabel", cdGui)
+cdText.Size = UDim2.new(0, 200, 0, 100)
+cdText.Position = UDim2.new(0.5, -100, 0.4, 0)
+cdText.BackgroundTransparency = 1
+cdText.TextColor3 = Color3.fromRGB(255, 255, 255)
+cdText.TextStrokeTransparency = 0
+cdText.TextSize = 100
+cdText.Font = Enum.Font.GothamBold
+cdText.Visible = false
+
+local function getPlayerNames()
+    local list = {}
+    for _, p in pairs(Players:GetPlayers()) do 
+        table.insert(list, p.Name) 
+    end
+    return list
+end
+
+local playerDropdown = camTab:Dropdown("Chọn mục tiêu quay", getPlayerNames(), function(selected)
+    targetPlayer = Players:FindFirstChild(selected)
+end)
+
+task.spawn(function()
+    while task.wait(2) do
+        pcall(function()
+            local names = getPlayerNames()
+            playerDropdown:RefreshDropdown(names)
+        end)
+    end
+end)
+
+camTab:Dropdown("Chọn Style quay", {
+    "Style A (Dưới đất -> Đỉnh đầu)", "Style B (Vòng cung sau)", "Style B (Vòng cung trước)", 
+    "Style C (Xoay 360 mượt)", "Style D (Cận đầu - Sau)", "Style D (Cận đầu - Trước)", "Style E (Ảo giác)"
+}, function(selected)
+    if selected:find("Style A") then currentStyle = "StyleA"
+    elseif selected:find("sau") and selected:find("B") then currentStyle = "StyleB_Back"
+    elseif selected:find("trước") and selected:find("B") then currentStyle = "StyleB_Front"
+    elseif selected:find("360") then currentStyle = "StyleC"
+    elseif selected:find("Sau") and selected:find("D") then currentStyle = "StyleD_Back"
+    elseif selected:find("Trước") and selected:find("D") then currentStyle = "StyleD_Front"
+    else currentStyle = "StyleE" end
+end)
+
+camTab:Dropdown("Cooldown Countdown", {"0 giây", "3 giây", "5 giây", "10 giây"}, function(val)
+    countdownSetting = tonumber(val:match("%d+")) or 0
+end)
+
+camTab:Slider("Cameraman FOV", 1, 120, 70, function(val) cinematicFOV = val end)
+
+camTab:Toggle('Chế độ Cinematic', false, function(state)
+    if state then
+        isFreeCam = false
+        if countdownSetting > 0 then
+            isCounting = true
+            cdText.Visible = true
+            for i = countdownSetting, 1, -1 do
+                cdText.Text = tostring(i)
+                task.wait(1)
+            end
+            cdText.Visible = false
+            isCounting = false
+        end
+        isCinematic = true
+        timeCounter = 0
+    else
+        isCinematic = false
+        isCounting = false
+        cdText.Visible = false
+        Camera.CameraType = Enum.CameraType.Custom
+        Camera.FieldOfView = 70
+    end
+end)
+
+local touchGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+touchGui.Enabled = false
+
+local function createTouchBtn(name, pos, text, dir, isRot)
+    if not isMobile then return end
+    local btn = Instance.new("TextButton", touchGui)
+    btn.Name = name
+    btn.Size = UDim2.new(0, 60, 0, 60)
+    btn.Position = pos
+    btn.Text = text
+    btn.TextSize = 25
+    btn.BackgroundColor3 = Color3.fromRGB(0,0,0)
+    btn.BackgroundTransparency = 0.4
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.MouseButton1Down:Connect(function() 
+        if isRot then rotDir = dir else moveDir = dir end 
+    end)
+    btn.MouseButton1Up:Connect(function() 
+        if isRot then rotDir = Vector2.new(0,0) else moveDir = Vector3.new(0,0,0) end 
+    end)
+end
+
+if isMobile then
+    createTouchBtn("W", UDim2.new(0.12, 0, 0.60, 0), "W", Vector3.new(0,0,-1), false)
+    createTouchBtn("A", UDim2.new(0.04, 0, 0.72, 0), "A", Vector3.new(-1,0,0), false)
+    createTouchBtn("S", UDim2.new(0.12, 0, 0.72, 0), "S", Vector3.new(0,0,1), false)
+    createTouchBtn("D", UDim2.new(0.20, 0, 0.72, 0), "D", Vector3.new(1,0,0), false)
+    createTouchBtn("Up", UDim2.new(0.12, 0, 0.48, 0), "▲", Vector3.new(0,1,0), false) 
+    createTouchBtn("Down", UDim2.new(0.12, 0, 0.84, 0), "▼", Vector3.new(0,-1,0), false)
+    
+    createTouchBtn(
